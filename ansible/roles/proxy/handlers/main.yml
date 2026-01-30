@@ -1,0 +1,5 @@
+---
+- name: Restart Traefik
+  shell:
+    cmd: "docker compose restart traefik"
+    chdir: "{{ proxy_dir }}"

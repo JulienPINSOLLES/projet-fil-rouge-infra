@@ -1,0 +1,68 @@
+#SPDX-License-Identifier: MIT-0
+---
+- name: Creation du repertoire applicatif
+  file:
+    path: /home/app_ops/mytuums
+    state: directory
+    owner: app_ops
+    group: app_ops
+    mode: '0755'
+
+- name: Validation du tag d'image deploiement
+  assert:
+    that:
+      - deploy_registry_image | length > 0
+      - deploy_image_tag | length > 0
+      - deploy_image_tag != 'latest'
+    fail_msg: >-
+      Set deploy_image_tag (or export CI_COMMIT_SHA) to the exact CI-built image tag
+      before running mytuums_deploy.
+
+- name: Copier le docker-compose de deploiement
+  copy:
+    src: "{{ playbook_dir }}/../docker-compose.deploy.yml"
+    dest: /home/app_ops/mytuums/docker-compose.yml
+    owner: app_ops
+    group: app_ops
+    mode: '0644'
+
+- name: Generation du fichier .env pour le runtime
+  template:
+    src: env.j2
+    dest: "/home/app_ops/mytuums/.env.prod"
+    owner: app_ops
+    mode: '0600'
+
+- name: Connexion optionnelle au registre de conteneurs
+  shell:
+    cmd: docker login {{ deploy_registry_server }} -u {{ deploy_registry_user }} --password-stdin
+    chdir: /home/app_ops/mytuums
+    stdin: "{{ deploy_registry_password }}"
+  no_log: true
+  when:
+    - deploy_registry_server | length > 0
+    - deploy_registry_user | length > 0
+    - deploy_registry_password | length > 0
+
+- name: 1. PULL des images CI immuables (backend et web)
+  shell:
+    cmd: "docker compose --env-file .env.prod pull"
+    chdir: /home/app_ops/mytuums
+  environment: &docker_env
+    CI_REGISTRY_IMAGE: "{{ deploy_registry_image }}"
+    CI_COMMIT_SHA: "{{ deploy_image_tag }}"
+
+- name: 2. UP de la stack a partir des images tirees
+  shell:
+    cmd: "docker compose --env-file .env.prod up -d --pull never --no-build"
+    chdir: /home/app_ops/mytuums
+  environment: *docker_env
+
+- name: Synchronisation du schema Drizzle
+  command:
+    # On laisse Drizzle tester la connexion a la base 10.10.10.13
+    cmd: docker compose --env-file .env.prod exec -T backend npm run db:push
+    chdir: /home/app_ops/mytuums
+  environment: *docker_env
+  register: drizzle_output
+  changed_when: "'No changes' not in drizzle_output.stdout"

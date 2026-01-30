@@ -1,0 +1,71 @@
+---
+- name: Installation PostgreSQL, libs python et acl
+  apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - postgresql-17-pgvector
+      - python3-psycopg2
+      - acl
+    state: present
+
+- name: Configuration ecoute reseau prive
+  lineinfile:
+    path: "/etc/postgresql/{{ postgres_version }}/main/postgresql.conf"
+    regexp: "^#?listen_addresses ="
+    line: "listen_addresses = 'localhost,{{ db_listen_address }}'"
+  notify: restart postgresql
+
+- name: Autorisation reseau prive dans pg_hba.conf (SCRAM force)
+  lineinfile:
+    path: "/etc/postgresql/{{ postgres_version }}/main/pg_hba.conf"
+    regexp: "^host    all             all             10.10.10.0/24"
+    line: "host    all             all             10.10.10.0/24           scram-sha-256"
+  notify: restart postgresql
+
+- name: Creation des utilisateurs
+  postgresql_user:
+    name: "{{ item.user }}"
+    password: "{{ item.pass }}"
+  become_user: postgres
+  loop: "{{ mytuums_envs }}"
+
+- name: Creation des bases de donnees (Dev et Prod)
+  postgresql_db:
+    name: "{{ item.db }}"
+    owner: "{{ item.user }}"
+  become_user: postgres
+  loop: "{{ mytuums_envs }}"
+
+- name: Attribution des privileges sur les bases
+  postgresql_privs:
+    db: "{{ item.db }}"
+    privs: ALL
+    type: database
+    role: "{{ item.user }}"
+  become_user: postgres
+  loop: "{{ mytuums_envs }}"
+
+- name: Attribution des privileges sur le schema public
+  postgresql_privs:
+    db: "{{ item.db }}"
+    privs: ALL
+    type: schema
+    objs: public
+    role: "{{ item.user }}"
+  become_user: postgres
+  loop: "{{ mytuums_envs }}"
+
+- name: Securisation Firewall port 5432
+  ufw:
+    rule: allow
+    port: '5432'
+    proto: tcp
+    from_ip: '10.10.10.0/24'
+
+- name: Activer l'extension pgvector sur les bases
+  community.postgresql.postgresql_ext:
+    name: vector
+    db: "{{ item.db }}"
+  become_user: postgres
+  loop: "{{ mytuums_envs }}"

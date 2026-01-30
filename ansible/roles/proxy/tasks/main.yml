@@ -1,0 +1,46 @@
+---
+- name: Create proxy directory structure
+  file:
+    path: "{{ item }}"
+    state: directory
+    mode: '0755'
+  loop:
+    - "{{ proxy_dir }}"
+    - "{{ proxy_dir }}/traefik"
+    - "{{ proxy_dir }}/traefik/dynamic"
+    - "{{ proxy_dir }}/traefik/logs"
+    - "{{ proxy_dir }}/traefik/data"
+    - "{{ proxy_dir }}/crowdsec"
+    - "{{ proxy_dir }}/crowdsec/config"
+    - "{{ proxy_dir }}/crowdsec/data"
+
+- name: Create acme.json file
+  file:
+    path: "{{ proxy_dir }}/traefik/data/acme.json"
+    state: touch
+    mode: '0600'
+  changed_when: false
+
+- name: Copy traefik static configuration
+  template:
+    src: traefik.yml.j2
+    dest: "{{ proxy_dir }}/traefik/traefik.yml"
+
+- name: Copy traefik dynamic configuration
+  template:
+    src: dynamic.yml.j2
+    dest: "{{ proxy_dir }}/traefik/dynamic/dynamic.yml"
+  notify: Restart Traefik
+
+- name: Copy docker-compose for Proxy
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ proxy_dir }}/docker-compose.yml"
+
+- name: Start proxy stack
+  shell:
+    cmd: "docker compose up -d"
+    chdir: "{{ proxy_dir }}"
+  environment:
+    CF_DNS_API_TOKEN: "{{ cf_dns_api_token }}"
+    CROWDSEC_BOUNCER_API_KEY: "{{ crowdsec_bouncer_api_key }}"

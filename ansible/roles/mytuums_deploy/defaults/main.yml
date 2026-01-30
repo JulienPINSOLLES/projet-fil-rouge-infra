@@ -1,0 +1,14 @@
+#SPDX-License-Identifier: MIT-0
+---
+# defaults file for roles/mytuums_deploy
+# Secrets are now stored in ansible/inventory/group_vars/all/vault.yml (Ansible Vault)
+db_user: "{{ vault_db_user }}"
+db_pass: "{{ vault_db_pass }}"
+db_name: "{{ vault_db_name }}"
+
+registry_prefix: "mytuums"
+deploy_registry_image: "{{ lookup('env', 'CI_REGISTRY_IMAGE') | default(registry_prefix, true) }}"
+deploy_image_tag: "{{ lookup('env', 'CI_COMMIT_SHA') | default('', true) }}"
+deploy_registry_server: "{{ vault_container_registry_server | default(lookup('env', 'CI_REGISTRY'), true) }}"
+deploy_registry_user: "{{ vault_container_registry_user | default(lookup('env', 'CI_REGISTRY_USER'), true) }}"
+deploy_registry_password: "{{ vault_container_registry_password | default(lookup('env', 'CI_REGISTRY_PASSWORD'), true) }}"

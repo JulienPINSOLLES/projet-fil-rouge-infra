@@ -1,0 +1,21 @@
+---
+- hosts: all
+  roles:
+    - common
+
+- hosts: db
+  roles:
+    - database
+    - docker
+    - db_services
+
+- hosts: srv-app
+  roles:
+    - docker
+    - mytuums_deploy
+
+- hosts: proxy
+  roles:
+    - docker
+    - proxy
+

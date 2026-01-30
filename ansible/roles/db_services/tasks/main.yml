@@ -1,0 +1,41 @@
+---
+- name: Créer le répertoire pour les données Docker sur le disque RAID
+  file:
+    path: /var/lib/postgresql/docker-data
+    state: directory
+    owner: root
+    group: docker
+    mode: '0775'
+
+- name: Créer le répertoire de déploiement des services DB
+  file:
+    path: /opt/db_services
+    state: directory
+    owner: root
+    group: docker
+    mode: '0775'
+
+- name: Copier le docker-compose.db.yml depuis le repo
+  copy:
+    src: "{{ playbook_dir }}/../docker-compose.db.yml"
+    dest: /opt/db_services/docker-compose.yml
+    mode: '0644'
+
+- name: Créer le répertoire de configuration Tempo
+  file:
+    path: /opt/db_services/infra/tempo
+    state: directory
+    owner: root
+    group: docker
+    mode: '0775'
+
+- name: Copier la configuration Tempo depuis le repo
+  copy:
+    src: "{{ playbook_dir }}/../infra/tempo/tempo.yml"
+    dest: /opt/db_services/infra/tempo/tempo.yml
+    mode: '0644'
+
+- name: Démarrer les services de données (Redis + Tempo)
+  shell:
+    cmd: "docker compose pull && docker compose up -d"
+    chdir: /opt/db_services

@@ -1,0 +1,9 @@
+#SPDX-License-Identifier: MIT-0
+# defaults file for roles/database
+---
+postgres_version: "17"
+db_listen_address: "10.10.10.13"
+
+mytuums_envs:
+  - { name: "dev", db: "mytuums_dev", user: "dev_user", pass: "Hb2g8u2gZA8Eu2" }
+  - { name: "prod", db: "mytuums_prod", user: "prod_user", pass: "wDWhKRxIxr9IWE" }

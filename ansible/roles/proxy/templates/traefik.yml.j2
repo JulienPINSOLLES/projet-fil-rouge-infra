@@ -1,0 +1,35 @@
+global:
+  checkNewVersion: true
+  sendAnonymousUsage: false
+
+api:
+  dashboard: true
+  insecure: false
+
+log:
+  level: INFO
+
+accessLog:
+  filePath: "/var/log/traefik/access.log"
+  bufferingSize: 100
+
+providers:
+  file:
+    directory: "/etc/traefik/dynamic"
+    watch: true
+
+entryPoints:
+  web:
+    address: ":80"
+  websecure:
+    address: ":443"
+    forwardedHeaders:
+      insecure: true
+
+certificatesResolvers:
+  myresolver:
+    acme:
+      email: "{{ acme_email }}"
+      storage: "/letsencrypt/acme.json"
+      dnsChallenge:
+        provider: "cloudflare"

@@ -1,0 +1,85 @@
+http:
+  middlewares:
+    crowdsec:
+      forwardAuth:
+        address: "http://bouncer-traefik:8080/api/v1/forwardAuth"
+        trustForwardHeader: true
+
+  routers:
+    # --- TRAEFIK DASHBOARD ---
+    traefik-dashboard:
+      rule: "Host(`traefik.gabrieldebure.com`)"
+      entryPoints:
+        - "websecure"
+        - "web"
+      middlewares:
+        - "crowdsec"
+      service: "api@internal"
+      tls:
+        certResolver: "myresolver"
+
+    # --- PROD FRONTEND ---
+    prod-web:
+      rule: "Host(`mytuums.com`) || Host(`mytuums.fr`) || Host(`tuums.fr`)"
+      entryPoints:
+        - "websecure"
+        - "web"
+      middlewares:
+        - "crowdsec"
+      service: "prod-web-service"
+      tls:
+        certResolver: "myresolver"
+
+    # --- PROD BACKEND ---
+    prod-backend:
+      rule: "(Host(`mytuums.com`) || Host(`mytuums.fr`) || Host(`tuums.fr`)) && (PathPrefix(`/api`) || PathPrefix(`/trpc`) || PathPrefix(`/ws`))"
+      entryPoints:
+        - "websecure"
+        - "web"
+      middlewares:
+        - "crowdsec"
+      service: "prod-backend-service"
+      tls:
+        certResolver: "myresolver"
+
+    # --- DEV FRONTEND ---
+    dev-web:
+      rule: "Host(`dev.mytuums.com`) || Host(`dev.mytuums.fr`)"
+      entryPoints:
+        - "websecure"
+        - "web"
+      middlewares:
+        - "crowdsec"
+      service: "dev-web-service"
+      tls:
+        certResolver: "myresolver"
+
+    # --- DEV BACKEND ---
+    dev-backend:
+      rule: "(Host(`dev.mytuums.com`) || Host(`dev.mytuums.fr`)) && (PathPrefix(`/api`) || PathPrefix(`/trpc`) || PathPrefix(`/ws`))"
+      entryPoints:
+        - "websecure"
+        - "web"
+      middlewares:
+        - "crowdsec"
+      service: "dev-backend-service"
+      tls:
+        certResolver: "myresolver"
+
+  services:
+    prod-web-service:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.12:3000"
+    prod-backend-service:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.12:4000"
+    dev-web-service:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.99:3000"
+    dev-backend-service:
+      loadBalancer:
+        servers:
+          - url: "http://10.10.10.99:4000"
